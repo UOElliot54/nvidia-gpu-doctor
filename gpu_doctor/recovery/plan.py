@@ -57,6 +57,8 @@ def proposed(report, requested=(), rebuild_initramfs=False, rescan_tried=False):
         return actions, ["Automatic changes require verified bare-metal Ubuntu 24.04 or 26.04."]
 
     if not target:
+        if nv["visible_gpus"]:
+            return actions, ["PCI and NVML inventories disagree. Repeat the audit before changing the system."]
         if "PCI_ENUMERATION_MISSING" in codes:
             if rescan_tried:
                 notes.append("A global rescan already failed. Compare a known-good installed kernel or one BIOS setting.")

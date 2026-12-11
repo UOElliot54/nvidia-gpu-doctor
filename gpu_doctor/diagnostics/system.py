@@ -82,7 +82,7 @@ def modules(probe, host):
         "driver_overrides": [line for line in config.stdout.splitlines()
                              if re.search(r"^install\s+(?:nvidia(?:[_-]\w+)?|nouveau)\s", line)],
         "load_preview_safe": bool(preview and preview.ok and not preview.truncated and
-                                  not re.search(r"^install\s", preview.stdout, re.M)),
+                                  not re.search(r"^\s*install\s", preview.stdout, re.M)),
     }
 
 

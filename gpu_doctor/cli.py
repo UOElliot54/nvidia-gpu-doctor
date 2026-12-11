@@ -183,7 +183,7 @@ def main(argv=None):
             if args.output:
                 if args.output.exists() or args.output.is_symlink():
                     raise ValueError("The export destination already exists.")
-                write_json(args.output, payload)
+                write_json(args.output, payload, exclusive=True)
                 print(args.output)
             else:
                 print(json.dumps(payload, indent=2))
@@ -209,7 +209,8 @@ def main(argv=None):
                 print(report["recovery"].get("outcome", report["recovery"]["status"]))
             print(f"Report       {store.path}")
         if args.mode == "validate":
-            return int(report["checks"][1]["status"] != "PASS" or report["nvidia"]["expected_presence"] is False)
+            return int(report["checks"][1]["status"] != "PASS" or
+                       (bool(report["expected_gpu"]) and report["nvidia"]["expected_presence"] is not True))
         if report.get("recovery"):
             state = report["recovery"]
             return int(state.get("command_status") != "ok" or not state.get("improved"))

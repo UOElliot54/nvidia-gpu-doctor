@@ -30,7 +30,8 @@ def assess(report):
                 evidence.append("The NVIDIA module exists for the running kernel.")
             add("PCI_ENUMERATION_MISSING", evidence,
                 "Compare a documented slot and a known-good installed kernel. Check firmware slot settings and link evidence.",
-                None, contradictory=(["NVIDIA non-GPU functions: " + ", ".join(found)] if found else [])
+                None, confidence="medium" if visible else "high",
+                contradictory=(["NVIDIA non-GPU functions: " + ", ".join(found)] if found else [])
                 + (["NVML returned GPU addresses: " + ", ".join(visible)] if visible else []),
                 uncertainty=["The primary slot mapping and electrical link may be unknown.",
                              "Firmware, kernel behavior, slot, seating and auxiliary power remain possible."])
@@ -152,6 +153,9 @@ def assess(report):
     if apt["dependencies_ok"] is False:
         add("PACKAGE_DEPENDENCIES_BROKEN", ["APT detected unmet dependencies or an interrupted dpkg operation."],
             "Review the package audit and simulate any repair before applying it.", True)
+    if not findings and gpu and report["expected_gpu"] and nv.get("expected_presence") is None:
+        add("INCONCLUSIVE", ["The requested GPU model could not be matched to a known PCI or NVML identity."],
+            "Verify the device ID against NVIDIA's supported-chip list and identify the target slot.", None, "low")
     if not findings and gpu and not hidden and nv["smi_status"] == "ok" and set(visible) == set(gpu) and all(
         device.get("driver") == "nvidia" for device in gpu.values()
     ):
@@ -170,7 +174,8 @@ def checks(report):
     missing = expected - set(nv["visible_gpus"])
     runtime_status = (
         "NOT TESTED" if not expected or nv["smi_status"] in ("missing", "permission", "timeout", "interrupted")
-        else "FAIL" if missing or nv["smi_status"] != "ok" else "PASS"
+        else "FAIL" if missing or nv["smi_status"] != "ok"
+        or any(pci["gpus"][bdf].get("driver") != "nvidia" for bdf in expected) else "PASS"
     )
     package_status = {True: "PASS", False: "FAIL", None: "NOT TESTED"}[packages["dependencies_ok"]]
     return [

@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
-from gpu_doctor.cli import main
+import sys
+
+# An audit should only write its reports, even when run from a fresh clone.
+sys.dont_write_bytecode = True
+
+from gpu_doctor.cli import main  # noqa: E402
 
 raise SystemExit(main())

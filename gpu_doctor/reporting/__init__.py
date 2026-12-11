@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
-def write_json(path, data):
+def write_json(path, data, exclusive=False):
     # Atomic replacement keeps existing reports readable on interruption.
     with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as file:
         temporary = Path(file.name)
@@ -18,7 +18,10 @@ def write_json(path, data):
             file.write("\n")
             file.flush()
             os.fsync(file.fileno())
-            temporary.replace(path)
+            if exclusive:
+                os.link(temporary, path)
+            else:
+                temporary.replace(path)
         finally:
             temporary.unlink(missing_ok=True)
 
