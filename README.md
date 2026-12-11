@@ -38,6 +38,7 @@ Example output uses the simulated RTX 5060 Ti case.
 | `sudo ./gpu-doctor repair` | Select and approve one action, then collect a post-check. |
 | `./gpu-doctor repair --dry-run` | Preview actions without applying them. |
 | `./gpu-doctor validate` | Check PCI enumeration, NVIDIA binding and NVML for each GPU. |
+| `./gpu-doctor system` | Print a hardware and BIOS reference with search terms for the detected board. |
 | `./gpu-doctor compare BEFORE AFTER` | Compare two private JSON reports or report directories. |
 | `./gpu-doctor export REPORT --output share.json` | Save a JSON report with identifying information omitted. |
 | `./gpu-doctor --help` | Show modes. Add `--help` to a mode for its options. |
@@ -45,6 +46,14 @@ Example output uses the simulated RTX 5060 Ti case.
 `--json` writes JSON to stdout and progress to stderr. `--report-dir DIR` selects a local output base. `--html` adds standalone HTML. `--quiet` suppresses probe progress. `--pci-port BDF` is for a bridge you independently mapped to the target slot.
 
 Private `report.json` contains raw output, package inventory, boot configuration and identifiers. `report.md` summarizes the result. Approved actions add `before.json`, `after.json` and `action.json`. Review and share the output of `export`.
+
+## Identify the BIOS menu for your system
+
+```sh
+./gpu-doctor system | tee ~/gpu-doctor-system.txt
+```
+
+`system` reads local hardware and firmware details and prints two BIOS search queries. `tee` displays the output and saves a plain-text copy in your home directory. Copy that file to the device you'll use for the lookup. The summary excludes hostname, serial number, UUID and raw logs. It requires no network access. Add `--json` to `system` for structured output.
 
 ## RTX 5060 Ti absent on PCIe
 

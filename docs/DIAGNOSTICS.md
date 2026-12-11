@@ -28,6 +28,8 @@ These commands inspect the system. Results are recorded in private `report.json`
 
 ## Files and topology
 
+`./gpu-doctor system` prints the observed board, board revision, whole-system model, BIOS vendor/version/date, CPU, boot mode, OS and kernels. It uses the same local system probes as the full audit and labels unavailable fields. Its BIOS search queries can be copied into a search engine. An OEM board name and the system model may differ, so use the system model as the search starting point for OEM-specific firmware.
+
 The utility reads `/etc/os-release`, DMI board/BIOS identification, CPU and memory info, taint and command line from `/proc`, lockdown and UEFI/module state in `/sys`, and boot image and config files in `/boot`. It checks headers through `/lib/modules/RELEASE/build`, internal DKMS logs under `/var/lib/dkms`, `/dev/nvidia*`, and configuration under `/etc/modprobe.d`, `/etc/initramfs-tools` and `/etc/default/grub`. Failed reads leave missing evidence.
 
 PCI sysfs supplies vendor, device, class, drivers, slot labels, negotiated and maximum link, BAR resources, AER counters and power state where available. An endpoint's ancestor bridges come from its sysfs path. An empty bridge can be unused or inactive. Confirm the physical slot mapping before attributing an empty port's errors to the GPU.

@@ -8,6 +8,8 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
+from gpu_doctor.reporting.system_info import reference_rows, system_reference
+
 
 def write_json(path, data, exclusive=False):
     # Atomic replacement keeps existing reports readable on interruption.
@@ -48,7 +50,14 @@ def compare(before, after):
         return set(report["nvidia"]["visible_gpus"])
 
     def snapshot(report):
-        return {key: report["system"].get(key) for key in ("kernel", "dmi", "secure_boot", "cmdline")}
+        return {key: report["system"].get(key) for key in ("kernel", "secure_boot", "cmdline")}
+
+    old_system, new_system = snapshot(before), snapshot(after)
+    old_dmi, new_dmi = before["system"]["dmi"], after["system"]["dmi"]
+    # A newer report can collect fields this installation's older reports did not record.
+    common_fields = sorted(old_dmi.keys() & new_dmi.keys())
+    old_system["dmi"] = {key: old_dmi[key] for key in common_fields}
+    new_system["dmi"] = {key: new_dmi[key] for key in common_fields}
 
     changes = {}
     for address in sorted(old.keys() & new.keys()):
@@ -70,8 +79,8 @@ def compare(before, after):
         "nvidia_management_no_longer_observed": sorted(available(before) - available(after)),
         "management_status": [before["nvidia"]["smi_status"], after["nvidia"]["smi_status"]],
         "module_versions": [before["kernel"].get("loaded_version"), after["kernel"].get("loaded_version")],
-        "system_changes": {key: [oldval, snapshot(after)[key]] for key, oldval in snapshot(before).items()
-                           if oldval != snapshot(after)[key]},
+        "system_changes": {key: [oldval, new_system[key]] for key, oldval in old_system.items()
+                           if oldval != new_system[key]},
         "findings": [[entry["code"] for entry in report["findings"]] for report in (before, after)],
     }
 
@@ -80,13 +89,14 @@ def render(report):
     import shlex
 
     summary = report["findings"][0]["code"]
-    host = report["system"]
+    reference = system_reference(report["system"])
     lines = ["# NVIDIA GPU Doctor", "", f"Collected {report['timestamp']}", "", "## Executive summary", "",
-             f"**{summary}**", "", f"OS {host['distro'].get('PRETTY_NAME', host['distro'].get('ID'))}  ",
-             f"Kernel {host['kernel']}  ", f"Secure Boot {host.get('secure_boot') or 'unknown'}  ",
-             f"Board {host['dmi'].get('board_vendor') or ''} {host['dmi'].get('board_name') or 'unknown'}  ",
-             f"BIOS {host['dmi'].get('bios_version') or 'unknown'}  ",
-             f"NVIDIA module {report['nvidia'].get('module_flavor') or 'unknown'}", ""]
+             f"**{summary}**", "", f"NVIDIA module {report['nvidia'].get('module_flavor') or 'unknown'}", "",
+             "## System and firmware", ""]
+    lines += [f"- {label} · {value}" for label, value in reference_rows(reference)]
+    if reference["bios_searches"]:
+        lines += ["", "### BIOS menu searches", "", *[f"- {query}" for query in reference["bios_searches"]]]
+    lines.append("")
     lines += ["## Checks", "", *[f"- **{check['status']}** {check['check']}" for check in report["checks"]], ""]
     lines += ["## GPU inventory", ""]
     visible = report["nvidia"]["visible_gpus"]

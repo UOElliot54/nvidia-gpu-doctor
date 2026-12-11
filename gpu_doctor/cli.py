@@ -12,11 +12,13 @@ from pathlib import Path
 from gpu_doctor import __version__
 from gpu_doctor.diagnostics import collect
 from gpu_doctor.diagnostics.pci import BDF, normalize
+from gpu_doctor.diagnostics.system import system
 from gpu_doctor.platforms.apt import simulate, transaction
 from gpu_doctor.probe import Probe
 from gpu_doctor.recovery.execute import recovery_lock, run_action
 from gpu_doctor.recovery.plan import proposed
 from gpu_doctor.reporting import Store, compare, public, read_report, write_json
+from gpu_doctor.reporting.system_info import reference_rows, system_reference
 
 
 def common(parser):
@@ -56,6 +58,8 @@ def parser():
                              help="Separately approve possible connectivity, display or availability impact")
             sub.add_argument("--change-note", metavar="DESCRIPTION",
                              help="Record a real hardware or firmware change that cannot be detected automatically")
+    host = modes.add_parser("system", help="show motherboard, BIOS, CPU and kernel details for lookup")
+    host.add_argument("--json", default=argparse.SUPPRESS, action="store_true", help="Emit JSON on stdout")
     delta = modes.add_parser("compare", help="compare two local diagnostic reports")
     delta.add_argument("before", type=Path)
     delta.add_argument("after", type=Path)
@@ -168,6 +172,20 @@ def main(argv=None):
     args = parser().parse_args(argv)
     as_json = getattr(args, "json", False)
     try:
+        if args.mode == "system":
+            reference = system_reference(system(Probe()))
+            if as_json:
+                print(json.dumps(reference, indent=2))
+            else:
+                for label, value in reference_rows(reference):
+                    print(f"{label:20} {value}")
+                if reference["bios_searches"]:
+                    print("\nBIOS menu searches")
+                    for query in reference["bios_searches"]:
+                        print(query)
+                else:
+                    print("\nBIOS menu searches unavailable without a motherboard or system model.")
+            return 0
         if args.mode == "compare":
             delta = compare(read_report(args.before), read_report(args.after))
             if as_json:

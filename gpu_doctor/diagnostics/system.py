@@ -30,7 +30,9 @@ def system(probe):
         "cpu": next(iter(re.findall(r"(?:model name|Hardware)\s*:\s*(.*)", cpu)), None),
         "memory": dict(re.findall(r"^(MemTotal|MemAvailable):\s*(.*)", memory, re.M)),
         "dmi": {key: probe.read("/sys/class/dmi/id/" + key) for key in
-                ("board_vendor", "board_name", "product_name", "bios_vendor", "bios_version", "bios_date")},
+                ("board_vendor", "board_name", "board_version", "sys_vendor", "product_name",
+                 "bios_vendor", "bios_version", "bios_date")},
+        "boot_mode": "UEFI" if probe.path("/sys/firmware/efi").is_dir() else None,
         "secure_boot": secure_state, "platform_setup_mode": "setup mode" in secure.stdout.lower() if secure.ok else None,
         "lockdown": probe.read("/sys/kernel/security/lockdown"),
         "module_sig_enforce": probe.read("/sys/module/module/parameters/sig_enforce"),

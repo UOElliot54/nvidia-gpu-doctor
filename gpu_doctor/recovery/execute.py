@@ -13,6 +13,10 @@ from gpu_doctor.probe import Probe
 from gpu_doctor.reporting import compare, write_json
 
 
+# Keep journal fingerprints compatible with reports made before the system reference.
+FINGERPRINT_DMI = ("board_vendor", "board_name", "product_name", "bios_vendor", "bios_version", "bios_date")
+
+
 @contextlib.contextmanager
 def recovery_lock():
     fd = os.open("/run/nvidia-gpu-doctor.lock", os.O_CREAT | os.O_NOFOLLOW | os.O_WRONLY, 0o600)
@@ -28,7 +32,8 @@ def fingerprint(action, report, note):
     pci = report["pci"]["devices"]
     real_action = action.record()
     data = {
-        "action": real_action, "kernel": host["kernel"], "dmi": host["dmi"], "cmdline": host["cmdline"],
+        "action": real_action, "kernel": host["kernel"],
+        "dmi": {key: host["dmi"].get(key) for key in FINGERPRINT_DMI}, "cmdline": host["cmdline"],
         "secure_boot": host["secure_boot"],
         "pci": {key: {part: dev.get(part) for part in ("vendor", "device", "driver", "ancestors",
                 "current_link_speed", "current_link_width", "driver_override")} for key, dev in pci.items()},
