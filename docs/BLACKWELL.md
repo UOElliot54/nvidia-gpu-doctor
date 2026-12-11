@@ -1,0 +1,8 @@
+# Blackwell
+
+NVIDIA Blackwell GeForce RTX 50 series and RTX PRO Blackwell require the NVIDIA open kernel module. The module and userspace are separate components. For Ubuntu installations, compare the device ID, kernel-module variant, installed driver, firmware, NVML library and candidate package versions. A desktop, headless or server package set can work when its components match. [NVIDIA open kernel module guide](https://download.nvidia.com/XFree86/Linux-x86_64/580.95.05/README/kernel_open.html), [Ubuntu driver installation](https://documentation.ubuntu.com/server/how-to/graphics/install-nvidia-drivers/)
+
+- Start with `10de` in PCI sysfs. A versioned support list can confirm a device ID and driver release. GPU Doctor uses a small verified ID table, NVIDIA names when available, and Ubuntu APT modaliases. Unknown IDs require checking NVIDIA's published support list.
+- Inspect module license, running kernel vermagic and signing. When using DKMS, distinguish an installed build for the active kernel from one for an alternative installed kernel. Ubuntu signed precompiled modules are an option when the branch and kernel ABI are available.
+- For an enumerated GPU, check per-BDF binding and NVML. Scope GSP or Xid evidence to the device and boot. Keep the open stack's firmware compatible. Disabling GSP is not a Blackwell open-module recovery procedure.
+- A branch number embedded in a transitional Ubuntu package name is an alias until its dependencies are resolved. 580.196.07 and 595.112.07 are examples, and host APT candidates can differ. Use the versions identified at audit time. [NVIDIA release archive](https://download.nvidia.com/XFree86/Linux-x86_64/)

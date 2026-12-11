@@ -1,0 +1,23 @@
+{
+  "expected_gpu": "RTX 5060 Ti 16GB",
+  "kernel": "7.0.0-48-generic",
+  "alternative_kernel": "7.0.0-30-generic",
+  "hardware": {
+    "cpu": "AMD Ryzen 5 7500X3D",
+    "board_name": "B850M-C",
+    "board_vendor": "ASRock",
+    "bios_version": "4.10",
+    "memory_kib": "67108864 kB"
+  },
+  "pci": {
+    "0000:00:01.1": ["0x1022", "0x14db", "0x060400", null, []],
+    "0000:03:00.0": ["0x1022", "0x43f4", "0x060400", "pcieport", []],
+    "0000:03:01.0": ["0x1022", "0x43f4", "0x060400", "pcieport", []],
+    "0000:0d:00.0": ["0x1002", "0x164e", "0x030000", "amdgpu", []]
+  },
+  "dkms": "nvidia/580.196.07, 7.0.0-30-generic, x86_64: installed\nnvidia/580.196.07, 7.0.0-48-generic, x86_64: installed\n",
+  "modinfo": "version: 580.196.07\nlicense: Dual MIT/GPL\nvermagic: 7.0.0-48-generic SMP preempt mod_unload modversions\n",
+  "modprobe_stderr": "modprobe: ERROR: could not insert 'nvidia': No such device",
+  "smi_stderr": "NVIDIA-SMI has failed because it couldn't communicate with the NVIDIA driver. Make sure that the latest NVIDIA driver is installed and running.",
+  "current_kernel_log": "[ 1.01] pcieport 0000:03:00.0: retraining failed\n[ 1.02] pcieport 0000:03:01.0: retraining failed\n[ 2.01] nvidia: loading out-of-tree module taints kernel.\n[ 2.02] nvidia: module verification failed: signature and/or required key missing - tainting kernel\n[ 2.03] nvidia-nvlink: Nvlink Core is being initialized\n[ 2.04] NVRM: No NVIDIA GPU found.\n[ 2.05] nvidia-nvlink: Unregistered Nvlink Core\n"
+}

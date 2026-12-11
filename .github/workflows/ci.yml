@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install ruff==0.15.0
+      - run: ruff check .
+      - run: python -m unittest discover -v
+
+  ubuntu-apt:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        ubuntu: ["24.04", "26.04"]
+    container:
+      image: ubuntu:${{ matrix.ubuntu }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install test dependencies
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends python3
+      - name: Verify native APT commands and read-only reports
+        run: |
+          python3 -m unittest discover -v
+          ./gpu-doctor audit --quiet --json --report-dir /tmp/gpu-doctor-ci > /tmp/audit.json
+          python3 -c 'import json; r=json.load(open("/tmp/audit.json")); assert r["packages"]["inventory_complete"]; assert r["commands"]["apt_check"]["status"] == "ok"; assert r["commands"]["apt_names"]["status"] == "ok"; assert r["schema_version"] == 1'
