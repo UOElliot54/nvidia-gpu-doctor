@@ -4,6 +4,14 @@ import re
 
 BDF = re.compile(r"(?<![0-9a-f:])(?:[0-9a-f]{4,8}:)?[0-9a-f]{2}:[0-9a-f]{2}\.[0-7](?![0-9a-f])", re.I)
 XID = re.compile(r"Xid\s+\(PCI:([0-9a-f:]+)(?:\.[0-7])?\):\s*(\d+)", re.I)
+# Linux may retry an SR-IOV virtual function memory allocation during enumeration.
+# Physical BARs use a different namespace, even on the same device.
+VF_MEMORY = re.compile(
+    r"\bpci (?P<address>\S+): VF BAR (?P<bar>[0-5]) \[mem "
+    r"(?:size (?P<size>0x[0-9a-f]+)|(?P<start>0x[0-9a-f]+)-(?P<end>0x[0-9a-f]+))"
+    r"(?P<flags>(?: 64bit)?(?: pref)?)\]: (?P<result>can't assign; no space|failed to assign|assigned)\s*$",
+    re.I,
+)
 ATTRS = ("vendor", "device", "class", "subsystem_vendor", "subsystem_device", "boot_vga",
          "current_link_speed", "current_link_width", "max_link_speed", "max_link_width",
          "physical_slot", "modalias", "driver_override", "numa_node", "power/control", "power/runtime_status",
@@ -108,14 +116,51 @@ def correlate(message, pci, port):
     return sorted(addresses), sorted(related)
 
 
+def _vf_retry(pending, message, event):
+    """Resolve only earlier failures for the same VF BAR and requested memory size."""
+    match = VF_MEMORY.search(message)
+    if not match or not BDF.fullmatch(match["address"]):
+        return
+    key = (normalize(match["address"]), int(match["bar"]), match["flags"].lower())
+    if match["result"].lower() != "assigned":
+        if match["size"] and event and "pci_resource" in event["kinds"]:
+            event["vf_bar"] = key[1]
+            pending.setdefault((*key, int(match["size"], 16)), []).append(event)
+        return
+    if not match["start"]:
+        return
+    start, end = int(match["start"], 16), int(match["end"], 16)
+    if not start or end < start:
+        return
+    for failed in pending.pop((*key, end - start + 1), []):
+        failed["kinds"].remove("pci_resource")
+        failed["kinds"].append("pci_resource_recovered")
+        failed["resolved_by"] = message
+
+
+def recovered_bars(events):
+    """Deduplicate the kernel's paired 'no space' and 'failed' lines for display."""
+    recovered, unresolved = set(), set()
+    for event in events:
+        if event["boot"] == "current" and "vf_bar" in event:
+            target = recovered if "pci_resource_recovered" in event["kinds"] else unresolved
+            target.update((address, event["vf_bar"]) for address in event["associated_addresses"])
+    return sorted(recovered - unresolved)
+
+
 def events(boot_logs, pci, port=None):
     found = []
     for boot, content in boot_logs.items():
+        pending = {}  # Never resolve an allocation using a line from another boot.
         for message in (content or "").splitlines():
+            event = None
             kinds = signatures(message)
             if kinds:
                 addresses, related = correlate(message, pci, port)
                 xid = XID.search(message)
-                found.append({"boot": boot, "message": message, "kinds": kinds, "addresses": addresses,
-                              "associated_addresses": related, "xid": int(xid[2]) if xid else None})
+                event = {"boot": boot, "message": message, "kinds": kinds, "addresses": addresses,
+                         "associated_addresses": related, "xid": int(xid[2]) if xid else None}
+                found.append(event)
+            if "vf bar" in message.lower():
+                _vf_retry(pending, message, event)
     return found

@@ -11,6 +11,8 @@ ruff check .
 
 Unit tests use synthetic PCI sysfs, package metadata, command output and boot IDs. They cover both target GPUs, no GPU, multiple cards, driver exclusions, DKMS and precompiled modules, guarded APT transactions, installation, selective purge, guided choice, cancellation, interrupted or stale state, post-boot results and automatic reboot controls. These tests never install a driver, reboot or run a GPU workload. CI also exercises read-only diagnostics in Ubuntu containers.
 
+The [5060 Ti retry fixture](../tests/fixtures/rtx5060ti-vf-retry.txt) reproduces the sequence of a real Ubuntu 26.04.1 boot using anonymized timings and memory addresses. Run `python3 -m unittest tests.test_vf_retry -v` to check that a later VF BAR assignment resolves only its matching allocation failure.
+
 ### Offline package simulations
 
 During development, 64 plans and their rechecks passed with Ubuntu main, restricted and universe amd64 package indexes, including updates. APT 3.0.3 ran `apt-get -s` in isolated directories with synthetic Ubuntu Desktop package state, PCI data and `ubuntu-drivers` recommendations. Each row includes simulated RTX 5060 Ti and RTX PRO 5000 Blackwell systems.

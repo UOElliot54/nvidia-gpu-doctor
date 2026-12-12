@@ -127,6 +127,29 @@ class DriverWorkflows(unittest.TestCase):
         self.assertFalse(self.state.exists())
         self.assertEqual(self.host.applied, [])
 
+    def test_guided_preview_handles_vf_retries_and_explains_unresolved_faults(self):
+        self.host.boot(1, FIRST)
+        log = (Path(__file__).parent / "fixtures/rtx5060ti-vf-retry.txt").read_text()
+        self.host.reply("kernel_current", log)
+        discovered = self.invoke(["drivers"])
+        self.assertEqual(discovered["hardware_warnings"], [])
+        self.assertEqual([entry["bar"] for entry in discovered["recovered_vf_bars"]], [2, 4])
+        args = ["install", "--expected-gpu", "RTX 5060 Ti", "--dry-run"]
+        preview = self.invoke(args, typed=["2"])
+        self.assertIn("VF BAR 4 was assigned after a retry", preview)
+        self.assertIn("nvidia-smi 580.196.07", preview)
+        self.assertIn("Simulation only", preview)
+        self.assertIn("repair_apt_simulation", self.host.results)
+        self.host.reply("kernel_current", "\n".join(line for line in log.splitlines()
+                        if not ("VF BAR 4" in line and line.endswith(": assigned"))))
+        blocked = self.invoke(args, 2, typed=[])
+        self.assertIn("VF BAR 4 allocation failure", blocked)
+        self.assertIn("failed to assign", blocked)
+        self.assertNotIn("Enter one driver", blocked)
+        self.assertNotIn("repair_apt_simulation", self.host.results)
+        self.assertFalse(self.host.applied)
+        self.assertFalse(self.state.exists())
+
     def test_guided_choice_and_scope(self):
         self.invoke(["install"], 2, [""])
         self.invoke(["install"], 2, ["3"])

@@ -8,6 +8,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
+from gpu_doctor.diagnostics.pci import recovered_bars
 from gpu_doctor.reporting.system_info import reference_rows, system_reference
 
 
@@ -104,6 +105,8 @@ def render(report):
         model = visible.get(address, {}).get("name") or report["nvidia"]["gpu_models"].get(address, {}).get("model")
         lines.append(f"- `{address}` {info.get('vendor')}:{info.get('device')} {model or ''} "
                      f"binding {info.get('driver') or 'none observed'}, NVML {'visible' if address in visible else 'unseen'}")
+    for address, bar in recovered_bars(report["events"]):
+        lines.append(f"- `{address}` VF BAR {bar} was assigned after a retry this boot.")
     if not report["pci"]["gpus"]:
         lines.append("- No PCI GPU entries observed.")
     lines += ["", "## Findings and next steps", ""]

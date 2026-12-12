@@ -17,6 +17,14 @@ The earlier [5060 Ti fixture](../tests/fixtures/rtx5060ti-missing.json) had no N
 | Previous driver job pending | Inspect `sudo ./gpu-doctor status`. Use `resume` after reboot, or `cancel` to end future steps once APT is idle. |
 | Display unavailable after reboot | Follow [console recovery](DRIVERS.md#recover-a-display-or-return-to-a-working-driver). |
 
+## PCIe resource allocation messages
+
+Run `sudo ./gpu-doctor drivers` for current-boot evidence and check the installed driver with `nvidia-smi --query-gpu=pci.bus_id,name,driver_version --format=csv`.
+
+- **Recovered** means Linux initially failed to reserve memory for a virtual function (VF), then assigned the same base address register (BAR) later in this boot. GPU Doctor matches the PCI address, VF BAR number, memory size and flags. It records both messages in the private audit and allows the remaining checks to proceed.
+- **No matching recovery was confirmed** means the captured log lacks a matching assignment. Stop before changing packages. Keep the current driver in place, save an audit and review the matching kernel messages. A working `nvidia-smi` query alone cannot rule out a PCIe issue.
+- A reported PCIe bandwidth limit is separate from a link failure. Physical BAR issues, link failures, uncorrected PCIe errors and GPU bus loss still block changes. Avoid changing firmware settings just because a retry was logged.
+
 ## Diagnostic findings
 
 | Observation | Next check |

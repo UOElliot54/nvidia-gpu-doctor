@@ -29,8 +29,12 @@ def hazards(report):
             reasons.add(f"{path} reported NVIDIA Xid {event['xid']}.")
         if stalled:
             reasons.add(f"{path} reported a GSP firmware timeout.")
-        if "pci_link" in kinds or "pci_resource" in kinds:
-            reasons.add(f"{path} reported a PCIe link or resource allocation fault.")
+        if "pci_link" in kinds:
+            reasons.add(f"{path} reported a PCIe link failure this boot.")
+        if "pci_resource" in kinds:
+            resource = f"VF BAR {event['vf_bar']}" if "vf_bar" in event else "PCI resource"
+            reasons.add(f"{path} reported a {resource} allocation failure this boot. "
+                        "No matching recovery was confirmed.")
         # Linux also logs AER initialization and corrected errors on healthy boots.
         if "aer" in kinds and re.search(r"uncorrected|uncorrectable|fatal|containment event", event["message"], re.I):
             reasons.add(f"{path} reported an uncorrected PCIe error.")

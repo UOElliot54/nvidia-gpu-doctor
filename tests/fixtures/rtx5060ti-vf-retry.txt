@@ -1,0 +1,15 @@
+[ 2.960] kernel: pci 0000:01:00.0: [10de:2d04] type 00 class 0x030000 PCIe Legacy Endpoint
+[ 2.961] kernel: pci 0000:01:00.0: VF BAR 2 [mem 0x00000000-0x0fffffff 64bit pref]
+[ 2.962] kernel: pci 0000:01:00.0: VF BAR 4 [mem 0x00000000-0x01ffffff 64bit pref]
+[ 2.963] kernel: pci 0000:01:00.0: 126.024 Gb/s available PCIe bandwidth, limited by 16.0 GT/s PCIe x8 link at 0000:00:01.1 (capable of 252.056 Gb/s with 32.0 GT/s PCIe x8 link)
+[ 2.988] kernel: pci 0000:01:00.0: VF BAR 2 [mem size 0x10000000 64bit pref]: can't assign; no space
+[ 2.989] kernel: pci 0000:01:00.0: VF BAR 2 [mem size 0x10000000 64bit pref]: failed to assign
+[ 2.990] kernel: pci 0000:01:00.0: VF BAR 4 [mem size 0x02000000 64bit pref]: can't assign; no space
+[ 2.991] kernel: pci 0000:01:00.0: VF BAR 4 [mem size 0x02000000 64bit pref]: failed to assign
+[ 2.992] kernel: pci 0000:01:00.0: BAR 1 [mem 0x1100000000-0x110fffffff 64bit pref]: assigned
+[ 2.993] kernel: pci 0000:01:00.0: VF BAR 2 [mem 0x1110000000-0x111fffffff 64bit pref]: assigned
+[ 2.994] kernel: pci 0000:01:00.0: BAR 3 [mem 0x1120000000-0x1121ffffff 64bit pref]: assigned
+[ 2.995] kernel: pci 0000:01:00.0: VF BAR 4 [mem 0x1122000000-0x1123ffffff 64bit pref]: assigned
+[ 6.400] kernel: nvidia 0000:01:00.0: enabling device (0002 -> 0003)
+[ 8.010] kernel: [drm] Initialized nvidia-drm 0.0.0 for 0000:01:00.0 on minor 1
+[ 8.020] kernel: nvidia 0000:01:00.0: [drm] Cannot find any crtc or sizes

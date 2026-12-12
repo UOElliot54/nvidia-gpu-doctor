@@ -6,8 +6,9 @@ import json
 import os
 import sys
 
-from gpu_doctor import catalog
+from gpu_doctor import catalog, verification
 from gpu_doctor.diagnostics import collect
+from gpu_doctor.diagnostics.pci import recovered_bars
 from gpu_doctor.journal import Journal
 from gpu_doctor.recovery.execute import recovery_lock
 from gpu_doctor.workflows import Workflow, devices, outcome, preview
@@ -54,6 +55,7 @@ def inventory(report, options):
     host, nv = report["system"], report["nvidia"]
     gpus = [{"address": bdf, "device": device, "model": nv["gpu_models"][bdf]["model"],
              "requires_open": nv["gpu_models"][bdf]["requires_open_module"],
+             "nvml_version": nv["visible_gpus"].get(bdf, {}).get("driver_version") if nv["smi_status"] == "ok" else None,
              "binding": report["pci"]["gpus"][bdf].get("driver")} for bdf, device in devices(report).items()]
     vendors = {"0x8086": "Intel", "0x1002": "AMD"}
     other = [{"address": bdf, "vendor": vendors.get(gpu.get("vendor"), gpu.get("vendor")),
@@ -62,6 +64,8 @@ def inventory(report, options):
     return {"other_graphics": other, "system": host["distro"].get("PRETTY_NAME", host["distro"].get("ID")),
             "kernel": host["kernel"], "secure_boot": host["secure_boot"],
             "loaded_version": report["kernel"]["loaded_version"], "gpus": gpus,
+            "recovered_vf_bars": [{"address": addr, "bar": bar} for addr, bar in recovered_bars(report["events"])],
+            "hardware_warnings": verification.hazards(report),
             "options": options, "finding": report["findings"][0]["code"]}
 
 
@@ -70,6 +74,8 @@ def menu(data, tell, show_blocked=False):
     for gpu in data["gpus"]:
         name = gpu["model"] or "NVIDIA GPU"
         note = " · needs open modules" if gpu["requires_open"] else ""
+        if gpu["nvml_version"]:
+            note += f" · nvidia-smi {gpu['nvml_version']}"
         tell(f"{gpu['address']}  {name} [{gpu['device']}] · {gpu['binding'] or 'unbound'}{note}")
     for gpu in data["other_graphics"]:
         tell(f"{gpu['address']}  {gpu['vendor']} [{gpu['device']}] · {gpu['binding'] or 'unbound'} · unmanaged")
@@ -80,6 +86,8 @@ def menu(data, tell, show_blocked=False):
         return
     if data["loaded_version"]:
         tell("Loaded NVIDIA module " + data["loaded_version"])
+    for entry in data["recovered_vf_bars"]:
+        tell(f"Recovered · {entry['address']} VF BAR {entry['bar']} was assigned after a retry this boot.")
     options = data["options"]
     allowed = [o for o in options if not o["blocked"]]
     if allowed:
@@ -99,6 +107,20 @@ def menu(data, tell, show_blocked=False):
             tell(f"  Excluded {item['package']} · {item['blocked']}")
     elif excluded:
         tell(f"{len(excluded)} excluded. Run ./gpu-doctor drivers --show-blocked for details.")
+
+
+def show_warnings(report, warnings, tell, mode):
+    # Raw messages are for the local console. Keep them out of the JSON driver summary.
+    lines = [event["message"] for event in report["events"] if event["boot"] == "current"
+             and event["associated_addresses"] and {"pci_link", "pci_resource"}.intersection(event["kinds"])]
+    if lines:
+        tell("\nMatching kernel messages from this boot")
+        for line in lines[-6:]:
+            tell("  " + line[:400])
+    message = "Stop and investigate before changing drivers. " + " ".join(warnings)
+    if mode != "drivers":
+        raise ValueError(message)
+    tell(message)
 
 
 def requested(args, options, tell, interactive):
@@ -237,8 +259,10 @@ def run(args, probe, detail):
             tell(f"This affects the entire Ubuntu NVIDIA stack across {len(data['gpus'])} detected NVIDIA GPU(s).")
         else:
             menu(data, tell, getattr(args, "show_blocked", False))
+        if data["hardware_warnings"]:
+            show_warnings(report, data["hardware_warnings"], tell, mode)
         if mode == "drivers":
-            if any(not item["blocked"] for item in options):
+            if not data["hardware_warnings"] and any(not item["blocked"] for item in options):
                 tell("Preview one with sudo ./gpu-doctor install --dry-run")
             return output(data, int(not any(not item["blocked"] for item in options)))
         if mode in ("install", "cycle") and not data["gpus"]:

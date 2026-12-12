@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1 · Experimental
+
+- Recognize successful retries of virtual function memory allocations during a single boot. This fixes an incorrect PCIe warning observed with an RTX 5060 Ti on Ubuntu 26.04.1.
+- Show the per-GPU driver version reported by `nvidia-smi`, recovered VF BARs and the kernel messages behind unresolved PCIe blocks. Check for these warnings before asking for a driver choice.
+
 ## 0.2.0 · Experimental
 
 - Added a hardware-matched NVIDIA driver menu, guided installation and Ubuntu driver package purge.
