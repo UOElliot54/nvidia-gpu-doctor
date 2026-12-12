@@ -1,5 +1,7 @@
 # Blackwell
 
+For the [guided installer](../README.md), choose an eligible `-open` package. The verified IDs include GeForce RTX 5060 Ti (`10de:2d04`), desktop RTX PRO 5000 Blackwell (`10de:2bb3`), and its laptop (`2c38`) and embedded (`2c77`) variants. RTX 5000 Ada is a different generation. Package aliases and early release or subsystem restrictions still matter. [NVIDIA supported chips](https://download.nvidia.com/XFree86/Linux-x86_64/620.73.04/README/supportedchips.html)
+
 NVIDIA Blackwell GeForce RTX 50 series and RTX PRO Blackwell require the NVIDIA open kernel module. The module and userspace are separate components. For Ubuntu installations, compare the device ID, kernel-module variant, installed driver, firmware, NVML library and candidate package versions. A desktop, headless or server package set can work when its components match. [NVIDIA open kernel module guide](https://download.nvidia.com/XFree86/Linux-x86_64/580.95.05/README/kernel_open.html), [Ubuntu driver installation](https://documentation.ubuntu.com/server/how-to/graphics/install-nvidia-drivers/)
 
 - Start with `10de` in PCI sysfs. A versioned support list can confirm a device ID and driver release. GPU Doctor uses a small verified ID table, NVIDIA names when available, and Ubuntu APT modaliases. Unknown IDs require checking NVIDIA's published support list.

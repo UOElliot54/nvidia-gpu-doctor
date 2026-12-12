@@ -22,7 +22,8 @@ These commands inspect the system. Results are recorded in private `report.json`
 | `dpkg-query -W -f=FORMAT` | Lists package records. The format separates binary name, installation status and full version with tabs. Unpacked and retained-config states are distinguishable. |
 | `apt-mark showhold` | Lists held packages. Successful empty output reports no holds. Unavailable results block package changes. |
 | `apt-get -o DPkg::Lock::Timeout=0 -o Acquire::Retries=0 -s check` | Simulates dependency checks. The `-o` options avoid waiting on locks or retrying downloads. Missing permissions and unavailable tools leave the result unknown. |
-| `apt-cache pkgnames` | Lists known package names in local APT indexes. Old or incomplete indexes can omit candidates. |
+| `ubuntu-drivers devices` | Ubuntu's recommendations for individual devices. Driver discovery also checks candidate metadata and hardware aliases. |
+| `apt-cache pkgnames PREFIX` | Lists known package names in local APT indexes. Old or incomplete indexes can omit candidates. |
 | `apt-cache policy PKG ...` | Includes installed/candidate versions and known sources. `(none)` means no candidate. |
 | `apt-cache show --no-all-versions PKG ...` | Reads candidate dependencies, redirects, conflicts, breaks and modaliases. A missing modalias supplies no compatibility evidence. |
 

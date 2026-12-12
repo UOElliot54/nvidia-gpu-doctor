@@ -1,5 +1,24 @@
 # Troubleshooting
 
+## GPU missing from PCIe
+
+Run `lspci -nnk -d 10de:` and `sudo ./gpu-doctor audit`. Look for a display, 3D or compute device. A separate NVIDIA audio function alone is insufficient. If no GPU is present, **stop driver changes**. Check firmware inventory and compare with a known-good installed kernel, changing only one thing at a time. Use `./gpu-doctor system` for the exact motherboard and BIOS reference. Confirm the slot mapping using that board's manual. If a physical check is needed, follow the manufacturer's power-down and service procedures or escalate to a qualified technician.
+
+The earlier [5060 Ti fixture](../tests/fixtures/rtx5060ti-missing.json) had no NVIDIA PCI function even though DKMS reported installed builds. The reported port errors did not establish the GPU's location. That finding cannot diagnose a different workstation.
+
+## Driver menu or install blocked
+
+| Message | Next step |
+| --- | --- |
+| No eligible drivers | Confirm the correct GPU, refresh Ubuntu package indexes, check the restricted repository and run `./gpu-doctor drivers --show-blocked`. |
+| No recommendation | Check `ubuntu-drivers devices`. If the recommendation is ambiguous or excluded, review a named option directly. |
+| No matching prebuilt modules | Finish normal Ubuntu updates and boot into the updated kernel. Check `uname -r` and `mokutil --sb-state`. Keep Secure Boot enabled. |
+| Unexpected package change | Review holds with `apt-mark showhold` and resolve unrelated OS maintenance first. Avoid force flags and wildcard purges. |
+| Previous driver job pending | Inspect `sudo ./gpu-doctor status`. Use `resume` after reboot, or `cancel` to end future steps once APT is idle. |
+| Display unavailable after reboot | Follow [console recovery](DRIVERS.md#recover-a-display-or-return-to-a-working-driver). |
+
+## Diagnostic findings
+
 | Observation | Next check |
 | --- | --- |
 | No NVIDIA PCI function, regardless of installed module | Use the PCI topology and compare a cold boot or alternative installed kernel. Refer to the exact board's slot map. |

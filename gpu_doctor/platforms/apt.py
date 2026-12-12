@@ -68,8 +68,8 @@ def resolve(name, metadata, trail=()):
     redirects = [dep for dep in targets if driver and DRIVER.fullmatch(dep)[1] != driver[1]]
     if not driver:
         return set(), transitional
-    if transitional or redirects:
-        peers = [dep for dep in targets if dep[:DRIVER.fullmatch(dep).start(1)] == name[:driver.start(1)]]
+    peers = [dep for dep in targets if dep[:DRIVER.fullmatch(dep).start(1)] == name[:driver.start(1)]]
+    if transitional or redirects or peers:
         choices = peers or redirects
         terminals = {terminal for dep in choices for terminal in resolve(dep, metadata, trail + (name,))[0]}
         return terminals, True
@@ -77,7 +77,8 @@ def resolve(name, metadata, trail=()):
 
 
 def device_matches(fields, devices):
-    aliases = re.findall(r"pci:[^,\s)]+", fields.get("Modaliases", ""), re.I)
+    # A vendor-wide wildcard is insufficient evidence of support for a specific chip.
+    aliases = re.findall(r"pci:v000010ded0000[0-9a-f]{4}sv[^,\s)]+", fields.get("Modaliases", ""), re.I)
     return sorted(address for address, alias in devices.items() if alias and any(
         fnmatch.fnmatchcase(alias.lower(), pattern.lower()) for pattern in aliases))
 
@@ -92,24 +93,37 @@ def collect(probe, host, candidates=True, device_aliases=None):
     names = {name.split(":")[0] for name in installed if relevant(name.split(":")[0])} | {header}
     metadata = {}
     policy = {}
+    catalog_complete = candidates
     if candidates:
-        index = probe.run("apt_names", ["apt-cache", "pkgnames"], "Discover locally indexed NVIDIA package names", 20)
-        if index.ok:
-            names.update(name for name in index.stdout.splitlines()
-                         if DRIVER.fullmatch(name) or (MODULE.fullmatch(name) and name.endswith("-" + host["kernel"])))
+        # The unfiltered Ubuntu index exceeds the command runner's capture limit.
+        # pkgnames accepts one prefix, even when given several arguments.
+        for key, prefix in (("apt_names", "nvidia-"), ("apt_module_names", "linux-modules-nvidia-")):
+            index = probe.run(key, ["apt-cache", "pkgnames", prefix], "Find indexed " + prefix + " packages", 20)
+            if index.ok and not index.truncated:
+                names.update(name for name in index.stdout.splitlines()
+                             if DRIVER.fullmatch(name) or (MODULE.fullmatch(name) and name.endswith("-" + host["kernel"])))
+            elif key == "apt_names":
+                catalog_complete = False
         filtered = sorted(name for name in names if PACKAGE.fullmatch(name))
         for offset in range(0, len(filtered), 140):
             batch = filtered[offset:offset + 140]
             origins = probe.run(f"apt_policy_{offset}", ["apt-cache", "policy", *batch],
                                 "Read package candidates, versions and repository origins", 25)
-            policy.update(parse_policy(origins.stdout))
+            if origins.ok and not origins.truncated:
+                policy.update(parse_policy(origins.stdout))
+            else:
+                catalog_complete = False
         available = sorted(name for name, state in policy.items() if state["candidate"] and DRIVER.fullmatch(name))
-        for offset in range(0, len(available), 100):
-            batch = available[offset:offset + 100]
+        for offset in range(0, len(available), 40):
+            batch = available[offset:offset + 40]
             descriptions = probe.run(f"apt_show_{offset}", ["apt-cache", "show", "--no-all-versions", *batch],
                                      "Read candidate dependencies, conflicts and transitional metadata", 30)
+            if not descriptions.ok or descriptions.truncated:
+                catalog_complete = False
+                continue
             metadata.update({entry["Package"]: entry for entry in parse_deb822(descriptions.stdout)
                              if "Package" in entry and entry.get("Version") == policy.get(entry["Package"], {}).get("candidate")})
+        catalog_complete &= all(name in metadata for name in available if name.startswith("nvidia-driver-"))
     branches = {}
     for name, state in policy.items():
         if name not in metadata:
@@ -119,10 +133,12 @@ def collect(probe, host, candidates=True, device_aliases=None):
                           "actual_branches": sorted({DRIVER.fullmatch(dep)[1] for dep in resolved}),
                           "depends": metadata[name].get("Depends"), "conflicts": metadata[name].get("Conflicts"),
                           "breaks": metadata[name].get("Breaks"), "candidate": state["candidate"],
+                          "origin": metadata[name].get("Origin"), "support": metadata[name].get("Support"),
                           "matching_pci_devices": device_matches(metadata[name], device_aliases or {}),
                           "has_modaliases": "Modaliases" in metadata[name]}
     return {"installed": installed, "inventory_complete": package.ok and not package.truncated,
-            "policy": policy, "driver_candidates": branches, "held": held.stdout.splitlines() if held.ok else None,
+            "policy": policy, "driver_candidates": branches, "catalog_complete": catalog_complete,
+            "held": held.stdout.splitlines() if held.ok and not held.truncated else None,
             "dependencies_ok": True if broken.ok else False if broken.status == "failed" and
             re.search(r"unmet dependencies|broken packages|dpkg was interrupted", broken.stderr, re.I) else None,
             "apt_interrupted": "dpkg was interrupted" in broken.stderr.lower(), "header_package": header,

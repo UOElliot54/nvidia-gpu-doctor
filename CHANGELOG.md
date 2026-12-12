@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 · Experimental
+
+- Added a hardware-matched NVIDIA driver menu, guided installation and Ubuntu driver package purge.
+- Added ordered driver trials with persistent state, exact post-boot verification and optional systemd lab continuation.
+- Recognized RTX PRO 5000 Blackwell variants, tightened PCI and package matching, and split APT index reads to avoid incomplete discovery.
+- Added documented JSON and first-boot integration, safety checks and hardware-free regression tests.
+- Moved whole-driver changes from `repair --package` to `install`. Targeted header, firmware and utility repairs remain separate.
+
 ## 0.1.1 · Experimental
 
 - Added `gpu-doctor system` for a readable motherboard, firmware, and OS reference.

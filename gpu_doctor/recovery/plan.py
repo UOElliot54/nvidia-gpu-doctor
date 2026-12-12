@@ -79,8 +79,8 @@ def proposed(report, requested=(), rebuild_initramfs=False, rescan_tried=False):
             notes.append("PCI inventory is inconclusive. Restore visibility before attempting a repair.")
         return actions, notes
 
-    if "EXPECTED_GPU_NOT_OBSERVED" in codes:
-        return actions, ["Other NVIDIA GPUs are present. Verify the expected GPU's slot before system-wide driver changes."]
+    if report.get("expected_gpu") and nv.get("expected_presence") is not True:
+        return actions, ["Verify the expected GPU and its PCI slot before system-wide driver changes."]
 
     blocked = codes & {"MODULE_SIGNATURE_REJECTED", "MODULE_KERNEL_MISMATCH", "BLACKWELL_REQUIRES_OPEN_MODULE",
                        "PCI_RESOURCE_ALLOCATION_FAILURE"}
@@ -146,6 +146,8 @@ def proposed(report, requested=(), rebuild_initramfs=False, rescan_tried=False):
             if blackwell and name.startswith(("nvidia-driver-", "nvidia-headless-", "nvidia-dkms-",
                                               "linux-modules-nvidia-")) and "-open" not in name:
                 raise ValueError("Select open NVIDIA kernel modules for Blackwell.")
+            if name.startswith(("nvidia-driver-", "nvidia-headless-", "nvidia-dkms-", "linux-modules-nvidia-")):
+                raise ValueError("Use gpu-doctor install for a complete, hardware-matched driver installation.")
             status = apt["driver_candidates"].get(name)
             if status and status["has_modaliases"] and not set(target) <= set(status["matching_pci_devices"]):
                 raise ValueError(f"APT hardware aliases for {name!r} do not match every NVIDIA PCI device.")

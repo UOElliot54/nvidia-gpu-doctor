@@ -61,7 +61,15 @@ class Probe:
     def run(self, key, argv, description, timeout=12, live=False, stdin=None):
         argv = list(argv)
         self.progress(f"{description}\n  $ {shlex.join(argv)}")
-        result = self._execute(argv, timeout, live, stdin)
+        if timeout is None:
+            # Do not kill dpkg halfway through writing modules or an initramfs.
+            previous = signal.signal(signal.SIGINT, signal.SIG_IGN)
+            try:
+                result = self._execute(argv, float("inf"), live, stdin)
+            finally:
+                signal.signal(signal.SIGINT, previous)
+        else:
+            result = self._execute(argv, timeout, live, stdin)
         self.results[key] = result.record()
         return result
 
@@ -83,6 +91,14 @@ class Probe:
                     proc.stdin.write(stdin.encode())
                 except BrokenPipeError:
                     pass
+        def progress(message):
+            try:
+                self.progress(message)
+            except OSError:
+                # Losing the terminal must not interrupt a package transaction.
+                if timeout != float("inf"):
+                    raise
+
         buffers = {"stdout": bytearray(), "stderr": bytearray()}
         deadline = time.monotonic() + timeout
         heartbeat = time.monotonic() + 5
@@ -98,7 +114,7 @@ class Probe:
                         status = "timeout"
                         break
                     if now >= heartbeat:
-                        self.progress(f"  {argv[0]} is still running…")
+                        progress(f"  {argv[0]} is still running…")
                         heartbeat = now + 5
                     if not selector.get_map():
                         time.sleep(min(0.1, deadline - now))
@@ -113,7 +129,7 @@ class Probe:
                         buffer.extend(data[:remaining])
                         truncated |= len(data) > remaining
                         if live:
-                            self.progress(data.decode(errors="replace").rstrip())
+                            progress(data.decode(errors="replace").rstrip())
         except KeyboardInterrupt:
             status = "interrupted"
         finally:

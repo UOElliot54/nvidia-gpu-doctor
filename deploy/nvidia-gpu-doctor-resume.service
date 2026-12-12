@@ -1,0 +1,17 @@
+[Unit]
+Description=Verify and advance an approved NVIDIA GPU Doctor lab cycle
+ConditionPathExists=/var/lib/nvidia-gpu-doctor/auto.json
+ConditionKernelCommandLine=!gpu_doctor.disable
+ConditionVirtualization=no
+Wants=network-online.target
+After=network-online.target systemd-logind.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -Es /opt/nvidia-gpu-doctor/gpu-doctor resume --service
+SuccessExitStatus=10
+Restart=no
+TimeoutStartSec=infinity
+
+[Install]
+WantedBy=multi-user.target

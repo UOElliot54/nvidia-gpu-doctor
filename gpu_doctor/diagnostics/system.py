@@ -41,6 +41,15 @@ def system(probe):
     }
 
 
+def module_fields(info):
+    fields = {}
+    for line in info.stdout.splitlines():
+        key, sep, value = line.partition(":")
+        if sep and key in {"version", "license", "vermagic", "signer", "filename", "depends", "firmware"}:
+            fields.setdefault(key, []).append(value.strip())
+    return fields
+
+
 def modules(probe, host):
     release = host["kernel"]
     # The release comes from the Linux kernel. Do not use it in a path unless it is a single safe component.
@@ -58,11 +67,7 @@ def modules(probe, host):
         probe.run("initramfs", ["lsinitramfs", initrd], "List the current initramfs contents", 35)
     loaded = probe.read("/proc/modules")
     build = f"/lib/modules/{release}/build"
-    fields = {}
-    for line in info.stdout.splitlines():
-        key, sep, value = line.partition(":")
-        if sep and key in {"version", "license", "vermagic", "signer", "filename", "depends", "firmware"}:
-            fields.setdefault(key, []).append(value.strip())
+    fields = module_fields(info)
     return {
         "headers": (any(probe.path(build + "/" + name).is_file() for name in
                         ("Makefile", "include/generated/utsrelease.h"))

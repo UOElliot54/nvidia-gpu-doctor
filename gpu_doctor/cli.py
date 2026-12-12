@@ -9,10 +9,11 @@ import shlex
 import sys
 from pathlib import Path
 
-from gpu_doctor import __version__
+from gpu_doctor import __version__, driver_cli
 from gpu_doctor.diagnostics import collect
 from gpu_doctor.diagnostics.pci import BDF, normalize
 from gpu_doctor.diagnostics.system import system
+from gpu_doctor.journal import Journal
 from gpu_doctor.platforms.apt import simulate, transaction
 from gpu_doctor.probe import Probe
 from gpu_doctor.recovery.execute import recovery_lock, run_action
@@ -33,10 +34,12 @@ def common(parser):
 
 
 def parser():
-    root = argparse.ArgumentParser(description="Audit NVIDIA GPU detection and plan controlled Linux recovery.")
+    root = argparse.ArgumentParser(allow_abbrev=False,
+                                   description="Discover, install and test NVIDIA drivers on Ubuntu. Defaults to audit.")
     root.add_argument("--version", action="version", version=__version__)
     common(root)
     modes = root.add_subparsers(dest="mode")
+    driver_cli.add_modes(modes)
     for mode in ("audit", "validate", "plan", "repair"):
         sub = modes.add_parser(mode, help={"audit": "read-only PCI, kernel and driver audit",
                                "validate": "verify PCI, NVIDIA binding and per-GPU NVML",
@@ -45,7 +48,7 @@ def parser():
         common(sub)
         if mode in ("plan", "repair"):
             sub.add_argument("--package", action="append", default=[], metavar="NAME",
-                             help="Request a package candidate after verifying its compatibility (repeatable)")
+                             help="Select a utility, firmware or header package (repeatable). Use install for drivers")
             sub.add_argument("--rescan-already-tried", action="store_true", help="Record that a PCI rescan already failed")
             sub.add_argument("--rebuild-initramfs", action="store_true",
                              help="Propose rebuild after independently verifying existing Nouveau blacklist policy")
@@ -172,6 +175,8 @@ def main(argv=None):
     args = parser().parse_args(argv)
     as_json = getattr(args, "json", False)
     try:
+        if args.mode in driver_cli.MODES:
+            return driver_cli.run(args, Probe(), detail)
         if args.mode == "system":
             reference = system_reference(system(Probe()))
             if as_json:
@@ -215,6 +220,8 @@ def main(argv=None):
         if wants_change and os.geteuid() != 0:
             raise ValueError("Use root to attempt a repair, or add --dry-run to inspect the plan.")
         with recovery_lock() if wants_change else contextlib.nullcontext():
+            if wants_change:
+                Journal().require_idle()
             report = inspection(args, store)
         if as_json:
             print(json.dumps(report, ensure_ascii=True))
@@ -234,10 +241,14 @@ def main(argv=None):
             return int(state.get("command_status") != "ok" or not state.get("improved"))
         return 0
     except BlockingIOError:
-        detail("Another recovery is in progress. Run an audit or wait for that repair to finish.")
+        error = "Another recovery is in progress. Run an audit or wait for it to finish."
     except (OSError, ValueError, EOFError, KeyError, TypeError) as exc:
-        detail(f"GPU Doctor: {exc}")
+        error = str(exc)
     except KeyboardInterrupt:
         detail("GPU Doctor stopped. Review the latest report directory before retrying.")
         return 130
+    if as_json and args.mode in driver_cli.MODES:
+        print(json.dumps({"error": error}))
+    else:
+        detail(f"GPU Doctor: {error}")
     return 2

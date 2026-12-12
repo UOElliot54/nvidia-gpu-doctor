@@ -9,6 +9,11 @@ from gpu_doctor.knowledge.blackwell import identity, module_flavor
 QUERY = "index,pci.bus_id,name,driver_version,memory.total,uuid"
 
 
+def _model_key(text):
+    match = re.search(r"\brtx\s*(?:pro\s*)?[0-9]{4}(?:\s*ti)?(?:\s*super)?\b", text or "", re.I)
+    return re.sub(r"\s+", "", match[0]).lower() if match else None
+
+
 def runtime(probe, pci, expected, modules):
     smi = probe.run("nvidia_smi", ["nvidia-smi", f"--query-gpu={QUERY}", "--format=csv,noheader,nounits"],
                     "Check NVIDIA management access and enumerate each GPU", 15)
@@ -21,20 +26,21 @@ def runtime(probe, pci, expected, modules):
     else:
         details = None
     ldconfig = probe.run("nvml", ["ldconfig", "-p"], "Find the NVML library in the dynamic loader cache")
-    targets = {address: identity(device.get("device"), rows.get(address, {}).get("name") or device.get("name"))
-               for address, device in pci["gpus"].items() if device.get("vendor") == "0x10de"}
-    pattern = r"\brtx\s+(?:pro\s+)?\d{4}(?:\s+ti|\s+super)?\b"
-    expected_model = re.search(pattern, expected or "", re.I)
-    observed_models = [re.search(pattern, model.get("model") or "", re.I) for model in targets.values()]
+    # Keep operator hints separate from observed names, including on single-GPU systems.
+    targets = {}
+    for address, device in pci["gpus"].items():
+        if device.get("vendor") != "0x10de":
+            continue
+        name = rows.get(address, {}).get("name") if smi.ok and not smi.truncated else None
+        targets[address] = identity(device.get("device"), name or device.get("name"),
+                                    source="nvidia_smi" if name else "lspci")
+    expected_model = _model_key(expected)
+    observed_models = [_model_key(model["model"]) for model in targets.values()]
     expected_presence = None
-    if expected_model and any(match and match[0].lower() == expected_model[0].lower() for match in observed_models):
+    if expected_model and expected_model in observed_models:
         expected_presence = True
     elif expected_model and pci["complete"] and all(observed_models):
         expected_presence = False
-    if len(targets) == 1 and expected and expected_presence is None:
-        address = next(iter(targets))
-        if not targets[address]["architecture"]:
-            targets[address] = identity(expected=expected)
     return {
         "smi_status": smi.status, "smi_diagnostic": (smi.stdout + "\n" + smi.stderr).strip() if not rows else smi.stderr,
         "visible_gpus": rows, "device_nodes": sorted(probe.glob("/dev/nvidia*")),

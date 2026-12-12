@@ -47,7 +47,8 @@ def inventory(probe):
                 parsed_lspci += 1
                 current = normalize(match[1])
                 values = devices.setdefault(current, {"ancestors": [], "driver": None})
-                values["name"] = line.split("]:", 1)[-1].split("[", 1)[0].strip()
+                # Preserve model names inside brackets, e.g. GB206 [GeForce RTX 5060 Ti].
+                values["name"] = line[:match.start(3) - 1].split("]:", 1)[-1].strip()
                 for key, value in (("vendor", match[3]), ("device", match[4]), ("class", match[2] + "00")):
                     values[key] = values.get(key) or "0x" + value.lower()
             elif current and "Kernel driver in use:" in line:
